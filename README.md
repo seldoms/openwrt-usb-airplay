@@ -2,22 +2,28 @@
 
 # 🎵 OpenWrt USB AirPlay
 
+**简体中文** · [English](README.en.md) · [Français](README.fr.md) · [Русский](README.ru.md)
+
 ### 路由器已经会翻山越岭了，顺便让它唱首歌。
 
 **一台 OpenWrt 路由器 · 一个 USB 音箱 · 苹果设备点一下 AirPlay**
 
 ![ARM64](https://img.shields.io/badge/ARM64-musl-009688?style=for-the-badge)
-![AirPlay](https://img.shields.io/badge/AirPlay-Classic-111111?style=for-the-badge&logo=apple)
+![AirPlay](https://img.shields.io/badge/AirPlay-1_%2B_2_trial-111111?style=for-the-badge&logo=apple)
 ![USB Audio](https://img.shields.io/badge/USB_Audio-Userspace-7C3AED?style=for-the-badge)
-![Status](https://img.shields.io/badge/STATUS-实验项目-FF6B35?style=for-the-badge)
+![Status](https://img.shields.io/badge/STATUS-Experimental-FF6B35?style=for-the-badge)
 
 **没有声卡内核模块？那就试试从用户态把声音送过去。**
 
-[为什么做](#-起因就想让这个音箱响起来) · [怎么做到](#-破局从用户态直达-usb) · [快速上手](#-让你的路由器也开口) · [边界说明](#-先把牛皮吹到这里)
+[为什么做](#why) · [怎么做到](#how-it-works) · [快速上手](#quick-start) · [AirPlay 2 试用](#airplay-2) · [边界说明](#limitations) · [实验发行包](#experimental-release)
+
+**[下载 v0.1.0 · AirPlay 1 · ARM64 musl](https://github.com/seldoms/openwrt-usb-airplay/releases/tag/v0.1.0)**
 
 </div>
 
 ---
+
+<a name="why"></a>
 
 ## 🍎 起因：就想让这个音箱响起来
 
@@ -46,6 +52,8 @@
 **USB 能识别，不代表系统已经会播放。** 抓一个其他内核的模块硬塞进去，也不是靠谱的解决办法。
 
 所以，我们转去 GitHub 找另一条路：有没有能直接使用 USB、绕过声卡内核模块的播放器？
+
+<a name="how-it-works"></a>
 
 ## 🔓 破局：从用户态直达 USB
 
@@ -83,6 +91,8 @@ flowchart LR
 
 ## 🧪 牛有没有吹过头？看验收记录
 
+下表记录的是 **AirPlay 1（Classic）** 的实机验收。
+
 | 项目 | 状态 |
 | --- | --- |
 | USB 低音量测试音 | ✅ 实际听到 |
@@ -97,9 +107,13 @@ flowchart LR
 
 已验证环境：**ImmortalWRT r0-33de2be / Linux 6.12.80 / ARM64 musl**，音箱为杰理 `HIFI MINI HD SOUND`。
 
+**AirPlay 2 试用：** 同一套设备上，Mac 已能通过 Bonjour 发现音箱，用户确认能连上并出声。体感延迟一秒多，未做端到端测量；反复重连、持续播放和多房间同步仍待验证。
+
+<a name="quick-start"></a>
+
 ## 🚀 让你的路由器也开口
 
-初次部署可使用下面的 AirPlay 1 方案。Mac 上经常发现不了或选中后连不上，也可以试用[独立的 AirPlay 2 构建](#airplay-2-试用)，但升级不能替代对局域网发现和连通性的排查。
+初次部署可使用下面的 AirPlay 1 方案。Mac 上经常发现不了或选中后连不上，也可以试用[独立的 AirPlay 2 构建](#airplay-2)，但升级不能替代对局域网发现和连通性的排查。
 
 ### 1. 先确认硬件
 
@@ -165,6 +179,8 @@ general = {
 
 中文可以，正经名字可以，骚名字也可以。先把手机音量放低一点。🔈
 
+<a name="airplay-2"></a>
+
 ## AirPlay 2 试用
 
 AirPlay 2 是音频串流；AirDrop（隔空投送）是传文件，两者不是一回事。这里使用 [Shairport Sync 5.6.3](https://github.com/mikebrady/shairport-sync/releases/tag/5.6.3) + [NQPTP 1.2.9](https://github.com/mikebrady/nqptp/releases/tag/1.2.9)，共享内存协议均为 `smi11`。新配置强制 AirPlay 2，不会静默降级；stdout 固定输出 44.1 kHz、S16LE、双声道，沿用原 USB 播放链。
@@ -176,7 +192,7 @@ AirPlay 2 是音频串流；AirDrop（隔空投送）是传文件，两者不是
 1. 将试用产物放到新目录 `/opt/airplay-usb2/`，在该目录运行 `sha256sum -c SHA256SUMS`。设置 `airplay.conf` 的 `interface` 为实际 LAN 接口，保留 `stdout` 段。运行 `LD_LIBRARY_PATH="$PWD/lib" ./shairport-sync -V` 和 `LD_LIBRARY_PATH="$PWD/lib" ./nqptp -V`，确认两者均为 `smi11`。
 2. 将 `airplay-usb2.init` 安装为 `/etc/init.d/airplay-usb2` 并设为可执行。**先停旧服务，再启新版**：`/etc/init.d/airplay-usb stop`，然后 `/etc/init.d/airplay-usb2 start`。第一次只做试用，不修改开机启动项。
 3. 让 Mac 接入同一可信 LAN，在控制中心「声音」选择 **OpenWrt USB Speaker (AirPlay 2)**。反复断开、重连，并试播一首歌；若未列出音箱，在 Mac 上用 `dns-sd -B _airplay._tcp local.` 检查发现，重点查访客网络隔离、VLAN 或 mDNS 转发。若能发现但连不上，查路由器 `logread` 中的 Shairport / NQPTP 报错，以及 LAN 上的 TCP `7000`、UDP `319/320` 连通性。
-4. 要回滚，执行 `/etc/init.d/airplay-usb2 stop`，再执行 `/etc/init.d/airplay-usb start`；不改旧配置，不重启路由器。新版在目标路由器和 Mac 上的重连、USB 实际出声和多房间同步仍需实测。
+4. 要回滚，执行 `/etc/init.d/airplay-usb2 stop`，再执行 `/etc/init.d/airplay-usb start`；不改旧配置，不重启路由器。单设备已确认出声，不代表反复重连、持续播放和多房间同步均已通过。
 
 ## 🛠️ 日常运维
 
@@ -193,11 +209,13 @@ logread | grep -E 'run.sh|shairport|USB audio'
 - 不需要重启网络，也不需要为它开放 WAN 端口。
 - 固件升级若需保留文件，将 `/opt/airplay-usb/` 和 `/etc/init.d/airplay-usb` 加入 `/etc/sysupgrade.conf`。升级后仍需核对 ABI 和 Avahi 依赖。
 
+<a name="limitations"></a>
+
 ## 🚧 先把牛皮吹到这里
 
 - **这是特定设备上验证过的实验项目。** 不是通用 USB Audio 驱动，也不是成熟音频发行版。
 - 已实机验证的 0.1.0 使用 **Classic AirPlay / AirPlay 1**；AirPlay 2 试用版不承诺多房间同步。
-- AirPlay 本身有缓冲，用户实测存在少许延迟；不适合游戏或实时通话。
+- AirPlay 2 不等于低延迟。此设备从 Mac 播放已确认能出声，但用户报告有一秒多的体感延迟，未做端到端测量。播放端协商的缓冲和 USB 输出队列都会影响延迟；不适合游戏或实时通话。
 - libmaru 是老代码，描述符边界检查、错误处理、资源清理与更多设备兼容性仍需改进。
 - 发行压缩包提供安装/归档卸载脚本；不是原生 APK/IPK 包，不受包管理器跟踪。
 
@@ -244,8 +262,10 @@ libmaru 源码及其修改遵循 **LGPL-2.1-or-later**，保留原始版权声�
 
 </div>
 
+<a name="experimental-release"></a>
+
 ## 📥 实验发行包
 
-到 [Releases](https://github.com/seldoms/openwrt-usb-airplay/releases) 下载 `openwrt-usb-airplay-0.1.0-aarch64-musl.tar.gz` 和 `SHA256SUMS`，先校验再解压。在满足上文硬件与 Avahi 前提的路由器上运行 `sh install.sh`。安装脚本会备份旧版本并保留音箱名称配置，再启用服务。`sh uninstall.sh` 停用并归档文件，不销毁配置。
+从 [v0.1.0](https://github.com/seldoms/openwrt-usb-airplay/releases/tag/v0.1.0) 下载 `openwrt-usb-airplay-0.1.0-aarch64-musl.tar.gz` 和 `SHA256SUMS`，核对安装包的 SHA-256 后再解压。在满足上文硬件与 Avahi 前提的路由器上运行 `sh install.sh`。安装脚本会备份旧版本并保留音箱名称配置，再启用服务。`sh uninstall.sh` 停用并归档文件，不销毁配置。若正在运行 AirPlay 2，先停 `airplay-usb2`，不要让两版争抢 USB。
 
-这是针对已验证设备的预发行包，含私有动态库、许可证与组件版本清单。`dependency-sources.tar.gz` 提供所带库的上游源码及 Alpine 打包配方；本项目完整源码见同版本源码归档。尚无原生 OpenWrt APK/IPK 或 GitHub Packages 软件源。
+这是针对已验证设备的 **AirPlay 1 实验安装包**，含应用自带的动态库、许可证与组件版本清单。`dependency-sources.tar.gz` 提供所带库的上游源码及 Alpine 打包配方；本项目完整源码见同版本源码归档。安装包在 GitHub **Releases** 的附件里，不是原生 OpenWrt APK/IPK，也没有 GitHub **Packages** 软件源。AirPlay 2 仍需从源码构建。
