@@ -99,6 +99,8 @@ flowchart LR
 
 ## 🚀 让你的路由器也开口
 
+初次部署可使用下面的 AirPlay 1 方案。Mac 上经常发现不了或选中后连不上，也可以试用[独立的 AirPlay 2 构建](#airplay-2-试用)，但升级不能替代对局域网发现和连通性的排查。
+
 ### 1. 先确认硬件
 
 当前播放器与服务检测逻辑固定适配 `e5b7:0811` 音箱及上述格式。**其他 USB 音箱需要先检查描述符并适配，不能直接承诺通用支持。**
@@ -163,6 +165,19 @@ general = {
 
 中文可以，正经名字可以，骚名字也可以。先把手机音量放低一点。🔈
 
+## AirPlay 2 试用
+
+AirPlay 2 是音频串流；AirDrop（隔空投送）是传文件，两者不是一回事。这里使用 [Shairport Sync 5.6.3](https://github.com/mikebrady/shairport-sync/releases/tag/5.6.3) + [NQPTP 1.2.9](https://github.com/mikebrady/nqptp/releases/tag/1.2.9)，共享内存协议均为 `smi11`。新配置强制 AirPlay 2，不会静默降级；stdout 固定输出 44.1 kHz、S16LE、双声道，沿用原 USB 播放链。
+
+启动 Docker 后，在 Mac 上执行 `sh build-airplay2.sh`，产物在 `build/airplay2/dist/`。试用版仅提供源码构建，不提供预编译安装包。旧 `dist/`、0.1.0 发行包和路由器上的旧服务不受影响；不要用 0.1.0 的脚本给新版打包。
+
+手工切换前，先确认路由器还是 ARM64 musl、Avahi/D-Bus 已运行、`flock` 可用、`/dev/shm` 可写、UDP `319/320` 没有被别的 PTP 服务占用，TCP `7000` 可用于 AirPlay。NQPTP 控制端口 UDP `9000` 仅供本机使用；不要打开 WAN 防火墙端口，也不要把 mDNS 的 `interface` 参数当成防火墙。任何一项未满足，先保留旧服务运行。
+
+1. 将试用产物放到新目录 `/opt/airplay-usb2/`，在该目录运行 `sha256sum -c SHA256SUMS`。设置 `airplay.conf` 的 `interface` 为实际 LAN 接口，保留 `stdout` 段。运行 `LD_LIBRARY_PATH="$PWD/lib" ./shairport-sync -V` 和 `LD_LIBRARY_PATH="$PWD/lib" ./nqptp -V`，确认两者均为 `smi11`。
+2. 将 `airplay-usb2.init` 安装为 `/etc/init.d/airplay-usb2` 并设为可执行。**先停旧服务，再启新版**：`/etc/init.d/airplay-usb stop`，然后 `/etc/init.d/airplay-usb2 start`。第一次只做试用，不修改开机启动项。
+3. 让 Mac 接入同一可信 LAN，在控制中心「声音」选择 **OpenWrt USB Speaker (AirPlay 2)**。反复断开、重连，并试播一首歌；若未列出音箱，在 Mac 上用 `dns-sd -B _airplay._tcp local.` 检查发现，重点查访客网络隔离、VLAN 或 mDNS 转发。若能发现但连不上，查路由器 `logread` 中的 Shairport / NQPTP 报错，以及 LAN 上的 TCP `7000`、UDP `319/320` 连通性。
+4. 要回滚，执行 `/etc/init.d/airplay-usb2 stop`，再执行 `/etc/init.d/airplay-usb start`；不改旧配置，不重启路由器。新版在目标路由器和 Mac 上的重连、USB 实际出声和多房间同步仍需实测。
+
 ## 🛠️ 日常运维
 
 ```sh
@@ -181,7 +196,7 @@ logread | grep -E 'run.sh|shairport|USB audio'
 ## 🚧 先把牛皮吹到这里
 
 - **这是特定设备上验证过的实验项目。** 不是通用 USB Audio 驱动，也不是成熟音频发行版。
-- 使用 **Classic AirPlay / AirPlay 1**，未实现 AirPlay 2 多房间功能。
+- 已实机验证的 0.1.0 使用 **Classic AirPlay / AirPlay 1**；AirPlay 2 试用版不承诺多房间同步。
 - AirPlay 本身有缓冲，用户实测存在少许延迟；不适合游戏或实时通话。
 - libmaru 是老代码，描述符边界检查、错误处理、资源清理与更多设备兼容性仍需改进。
 - 发行压缩包提供安装/归档卸载脚本；不是原生 APK/IPK 包，不受包管理器跟踪。
@@ -194,6 +209,7 @@ src/libmaru/                      已适配的上游核心库
 src/libmaru/device-adaptation.patch  相对上游的差异记录
 openwrt/                          procd 服务、运行脚本与配置模板
 build.sh                          ARM64 Docker 构建入口
+build-airplay2.sh                 AirPlay 2 独立试用构建，输出 build/airplay2/dist/
 licenses/                         上游版权与许可证
 HANDOFF.md                        验收记录与后续工作
 ```
